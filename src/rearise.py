@@ -268,8 +268,21 @@ def import_model(context, path, donor_path, scale=1.0, outline=True, *, outline_
             raise ValueError('ReArise GLB contains no body draws')
         if outline and line:
             solid = [o for o in objects if o.data.materials[0].name not in outline_exclusions]
-            if solid:
-                objects.append(glb._build_outline_mesh(context, solid, rig, line, collection))
+            # Individual body draws can already approach the unsigned-short index
+            # limit. Joining their inverted outlines may triple the vertex count
+            # when split corner normals and UVs are exported. Batch by corners,
+            # retaining the original draw as the smallest unit.
+            batch = []
+            corners = 0
+            for body_object in solid:
+                count = len(body_object.data.loops)
+                if batch and corners + count > 65535:
+                    objects.append(glb._build_outline_mesh(context, batch, rig, line, collection))
+                    batch, corners = [], 0
+                batch.append(body_object)
+                corners += count
+            if batch:
+                objects.append(glb._build_outline_mesh(context, batch, rig, line, collection))
         for obj in objects:
             glb._match_skin_programs(obj, rig, str(donor_path))
         _actions(doc, binary, indices, parents, root_parent, rest, rig, code)
