@@ -173,7 +173,8 @@ motion_tracks = {}
 for name, duration in (('bg01', 3), ('chr761_bg01', 5), ('chr037_bg01', 7), ('guard', 9),
                        ('hurt', 11), ('idle', 13), ('bd03', 15), ('bs02', 17),
                        ('skill2_move_to', 3), ('skill2_display', 5), ('skill2_move_back', 7),
-                       ('r761_fw01', 19), ('r037_fw01', 21)):
+                       ('r761_fw01', 19), ('r037_fw01', 21), ('knockdown', 23),
+                       ('eat', 25), ('dodge', 27), ('idle_low_hp', 29)):
     move = bpy.data.actions.new(name)
     curve = create_action_fcurve(move, arm, arm.pose.bones[0].path_from_id() + '.location', 0)
     curve.keyframe_points.insert(1, 0)
@@ -187,10 +188,11 @@ with tempfile.TemporaryDirectory(prefix='dsts_moveset_') as folder:
             clip = addon._read_anim_file(str(Path(folder) / f'chr761_{code}.anim'))
             assert clip.frame_count == duration, (code, clip.frame_count, duration)
 
-    check_moveset({'bg01': 5, 'bd02': 11, 'bd03': 15, 'bs02': 17, 'r761_fw01': 19})
-    for name in ('chr761_bg01', 'bs02', 'bd03'):
+    check_moveset({'bg01': 5, 'bd01': 11, 'bd02': 23, 'bd03': 15, 'bs02': 17,
+                   'fe01': 25, 'bg02': 27, 'bn02': 29, 'r761_fw01': 19})
+    for name in ('chr761_bg01', 'bs02', 'bd03', 'knockdown'):
         arm.animation_data.nla_tracks.remove(motion_tracks.pop(name))
-    check_moveset({'bg01': 3, 'bs02': 13, 'bd03': 13})
+    check_moveset({'bg01': 3, 'bs02': 13, 'bd02': 11, 'bd03': 13})
     arm.animation_data.nla_tracks.remove(motion_tracks.pop('bg01'))
     check_moveset({'bg01': 9})
 for item in motion_tracks.values():

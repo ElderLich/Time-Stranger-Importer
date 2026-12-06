@@ -153,24 +153,37 @@ _NC_MOVESET_MAP = (
     ("bs01", ("skill1", "skill1_move_to", "skill1_move_back", "bs01")),
     ("bs02", ("skill2_move_to", "skill2_display", "skill2_move_back", "bs02")),
     ("bd01", ("hurt", "bd01")),
-    ("bd02", ("bd02", "hurt")),
-    ("bd03", ("bd03", "stand", "idle", "bn01")),
-    ("bg01", ("guard", "bg01", "stand", "idle", "bn01")),
+    ("bd02", ("knockdown", "knock_down", "down")),
+    ("bd03", ("getup", "get_up")),
+    ("bf01", ("field_action",)),
+    ("bg01", ("guard", "block")),
+    ("bg02", ("dodge",)),
     ("bn01", ("idle", "bn01")),
     ("br01", ("move2", "move", "br01")),
     ("bv01", ("win", "win2", "bv01")),
     ("fn01_01", ("fn01_01", "field_idle", "idle", "bn01")),
     ("fw01_01", ("fw01_01", "field_walk", "move2", "move", "br01")),
     ("fr01_01b", ("fr01_01b", "field_run", "move2", "move", "br01")),
-    ("fe01", ("fe01", "idle", "bn01")),
-    ("fe02", ("fe02", "idle", "bn01")),
-    ("fe03", ("fe03", "stand", "idle", "bn01")),
-    ("fe04", ("fe04", "idle", "bn01")),
-    ("fq01", ("fq01", "idle", "bn01")),
-    ("fq02", ("fq02", "idle", "bn01")),
-    ("bn02", ("stand", "tongyong", "sleep", "sleeping", "bn02")),
+    ("fe01", ("eat",)),
+    ("fe02", ("field_victory",)),
+    ("fe03", ("yawn",)),
+    ("fe04", ("field_fight",)),
+    ("fq01", ("yes", "nod")),
+    ("fq02", ("no", "shake_head")),
+    ("bn02", ("idle_low_hp", "low_hp_idle", "idle_lowhp", "jusang_idle")),
     ("e001", ("evolution2", "evolution", "e001")),
 )
+# Legacy body-only exports can supply these stand-ins while a native retarget is
+# being fitted. An exact TS slot or a dedicated source action always wins.
+_NC_PLACEHOLDERS = {
+    "bd02": ("hurt",),
+    "bd03": ("stand", "idle", "bn01"),
+    "bg01": ("stand", "idle", "bn01"),
+    "bn02": ("stand", "tongyong", "sleep", "sleeping"),
+    "fe01": ("idle", "bn01"), "fe02": ("idle", "bn01"),
+    "fe03": ("stand", "idle", "bn01"), "fe04": ("idle", "bn01"),
+    "fq01": ("idle", "bn01"), "fq02": ("idle", "bn01"),
+}
 _NC_MOVESET_CODE_ORDER = tuple(code for code, _aliases in _NC_MOVESET_MAP)
 _NC_MOVESET_SEQUENCE_MAP = {
     "bs02": (
@@ -229,6 +242,7 @@ def _candidate_track_names_for_code(ts_code, target_stem=""):
         if code == ts_code:
             names.extend(aliases)
             break
+    names.extend(_NC_PLACEHOLDERS.get(ts_code, ()))
     return tuple(dict.fromkeys(name for name in names if name))
 
 
@@ -400,6 +414,7 @@ class DSTS_OT_ExportNcMoveset(Operator):
             missing.append("base")
 
         export_codes = list(_NC_MOVESET_CODE_ORDER)
+        placeholders = []
         for code in tracks_by_code:
             if code not in export_codes:
                 export_codes.append(code)
@@ -428,6 +443,8 @@ class DSTS_OT_ExportNcMoveset(Operator):
                 strip = single_strip(track)
                 _export_action_as_anim(armature_obj, strip.action, strip, filepath)
                 exported.append(f"{output_code}<-{track.name}")
+                if track.name.lower() in _NC_PLACEHOLDERS.get(output_code, ()):
+                    placeholders.append(output_code)
             except Exception as exc:
                 print(f"[DSTS] Failed to export {output_code} from {track.name}: {exc}")
                 missing.append(output_code)
@@ -438,6 +455,9 @@ class DSTS_OT_ExportNcMoveset(Operator):
         message = f"Exported {len(exported)} moveset anim(s): {', '.join(exported)}"
         if missing:
             message += f"; no source clip for: {', '.join(missing)}"
+        if placeholders:
+            message += f"; placeholders needing a fitted Time Stranger motion: {', '.join(placeholders)}"
+        if missing or placeholders:
             self.report({'WARNING'}, message)
         else:
             self.report({'INFO'}, message)
