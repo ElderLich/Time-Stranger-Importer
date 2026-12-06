@@ -36,6 +36,15 @@ class BillboardProfileTests(unittest.TestCase):
         self.assertLess(max(abs(a-b) for a,b in zip(actual, expected)), 5e-7)
         self.assertEqual(sample, before)
 
+    def test_local_3d_z_only_lifetime_spin_uses_the_baked_angle(self):
+        source = node()
+        source['ps']['dynamics']['angularVelocity'] = {
+            'separate': False, 'axes': [{'scalar': 1}, {'scalar': 1}, {'scalar': -.34906584}]}
+        for z in (.1, .6):
+            sample = {'rotation': [0,0,math.sin(z/2),math.cos(z/2)], 'angle': z}
+            self.assertEqual(profile.local_billboard_quaternion(source,sample),
+                             profile.local_billboard_quaternion(node(),sample))
+
     def test_source_z_spin_is_not_applied_twice(self):
         source = node(); source['ps']['startRotationAxes'][0] = {'scalar': 0}
         z = .7; sample = {'rotation': [0, 0, math.sin(-z/2), math.cos(-z/2)], 'angle': -z}

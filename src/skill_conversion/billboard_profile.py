@@ -45,7 +45,11 @@ def validate_local_3d(node):
             or type(ps['dynamics']['simulationSpace']) is not int
             or ps['dynamics']['simulationSpace'] != 0):
         raise ValueError('3D billboard requires local alignment and current local simulation')
-    if ps.get('dynamics', {}).get('rotation') or ps.get('dynamics', {}).get('angularVelocity'):
+    # The sampled Z angle already includes rotation over lifetime. With
+    # separate axes disabled, Unity never applies the saved X/Y rate curves.
+    dynamics = ps['dynamics']
+    rates = dynamics.get('angularVelocity')
+    if dynamics.get('rotation') or (rates and rates.get('separate') is not False):
         raise ValueError('3D billboard lifetime rotation needs a complete source rotation bake')
     axes = ps.get('startRotationAxes', [])
     if len(axes) != 3:
