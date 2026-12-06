@@ -209,8 +209,18 @@ class EffectDocument:
                 return "Effect set start", "integer", "frames (30 Hz)", 0x10
             if len(path) == 4 and path[2] == "se":
                 return _AUDIO.get(path[3])
-            if len(path) == 4 and re.fullmatch(r"emitter\d+", path[2]) and path[3] == "dn":
-                return "Drawable resource", "string", "native basename", 0x14
+            if re.fullmatch(r"emitter\d+", path[2]):
+                tail = path[3:]
+                if tail == ("dn",):
+                    return "Drawable resource", "string", "native basename", 0x14
+                if tail == ("daectrl", "l"):
+                    return "Last drawable frame", "integer", "inclusive frame (-1 for no limit)", 0x10
+                if len(tail) == 3 and tail[0] == "daectrl":
+                    axis = re.fullmatch(r"o([trs])([xyz])", tail[1])
+                    if axis and tail[2] == tail[1] + "_" + axis[2]:
+                        label, units = {"t": ("Position", "native units"), "r": ("Rotation", "degrees"),
+                                        "s": ("Scale", "multiplier")}[axis[1]]
+                        return label + " " + axis[2].upper(), "float", units, 0x11
         return None
 
     @property
@@ -283,9 +293,9 @@ class EffectDocument:
         if spec[1] == "boolean":
             _require(type(value) is int and value in (0, 1), "Boolean fields require integer 0 or 1")
         elif spec[1] == "integer":
-            lower = -1 if path == ("mf",) else 0
+            lower = -1 if path == ("mf",) or path[-2:] == ("daectrl", "l") else 0
             _require(type(value) is int and lower <= value <= 2147483647, f"Frame must be in [{lower}, 2147483647]")
-        elif spec[1] == "float":
+        elif spec[2] == "gain":
             _require(type(value) in (int, float) and 0 <= value <= 1 and math.isfinite(value), "Sound gain must be finite in [0, 1]")
         elif spec[2] == "native basename":
             _require(isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", value), "Drawable must be a native resource basename")
