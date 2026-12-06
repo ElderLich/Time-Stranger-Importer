@@ -45,7 +45,7 @@ def _validate_phase(phase):
             value = int(value)
         return _integer(value, label)
 
-    for key in ('totalFrames', 'previewFrames', 'actorDelayFrames'):
+    for key in ('totalFrames', 'previewFrames', 'actorDelayFrames', 'castResumeFrame'):
         if key in phase:
             phase[key] = frame(phase[key], key)
     if not isinstance(phase.get('actorClip'), str) or not phase['actorClip']:
@@ -316,10 +316,20 @@ def _read_timelines(timeline):
     changed = {}
     if overlay.is_file():
         additions = json.loads(overlay.read_bytes())
-        if additions.get('format') == 'nc-skill-presentations-v1' and additions.get('baseline_sha256') == hashlib.sha256(raw).hexdigest():
-            changed = additions['roles']
-            for role, skills in changed.items():
-                data[role]['equippedSkills'] = skills
+        if additions.get('baseline_sha256') == hashlib.sha256(raw).hexdigest():
+            if additions.get('format') == 'nc-skill-presentations-v1':
+                changed = additions['roles']
+                for role, skills in changed.items():
+                    if role in data:
+                        data[role]['equippedSkills'] = skills
+            elif additions.get('format') == 'nc-skill-presentations-v2':
+                changed = additions['roles']
+                for role in additions.get('removedRoles', []):
+                    data.pop(role, None)
+                for role, changes in changed.items():
+                    merged = {k: v for k, v in (data.get(role, {}) | changes).items() if v is not None}
+                    if 'code' in merged and 'clips' in merged:
+                        data[role] = merged
     return data, changed
 
 
@@ -346,10 +356,9 @@ def catalog_model(model_dir, role=None):
         raise ValueError(f'Role {selected} does not belong to model {code}; available: {available}')
     phases = []
     seen_slots = set()
-    for skill in data[selected].get('equippedSkills', []):
+    for skill_index, skill in enumerate(data[selected].get('equippedSkills', [])):
         slot = skill['slot']
-        if slot in seen_slots:
-            raise ValueError(f'Ambiguous equipped skill slot {slot}')
+        suffix = f':{skill_index}' if slot in seen_slots else ''
         seen_slots.add(slot)
         for index, phase in enumerate(skill.get('phases', [])):
             kind = phase['kind']
@@ -359,7 +368,7 @@ def catalog_model(model_dir, role=None):
             label = f'Skill {slot} · {skill["name"]} — {presentation} · {clip}'
             if phase.get('triggered'):
                 label += ' (triggered)'
-            phases.append(dict(id=f'{slot}:{index}', label=label, slot=slot, skill_name=skill['name'],
+            phases.append(dict(id=f'{slot}:{index}{suffix}', label=label, slot=slot, skill_name=skill['name'],
                                phase_kind=kind, actor_clip=clip, role=selected, model_code=code,
                                source_phase=copy.deepcopy(phase)))
     return dict(format='nc-skill-catalog-v1', model_dir=str(model), actor_path=str(model/'model/model.glb'),

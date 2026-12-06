@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -66,6 +67,23 @@ class PhaseSourceTests(unittest.TestCase):
 
     def entry(self):
         return catalog_model(self.model)['phases'][0]
+
+    def test_v2_overlay_updates_and_adds_roles_with_distinct_upgrade_phases(self):
+        skill = self.timelines['9001']['equippedSkills'][0]
+        self.timelines['9001']['clips'] = {}
+        self.timelines['9012'] = {'code': 'x901', 'clips': {}}
+        self.save_timeline()
+        overlay = self.timeline_path.with_name('skill_presentations.json')
+        overlay.write_text(json.dumps({
+            'format': 'nc-skill-presentations-v2',
+            'baseline_sha256': hashlib.sha256(self.timeline_path.read_bytes()).hexdigest(),
+            'removedRoles': ['9012'], 'roles': {
+                '9001': {'equippedSkills': [skill, {**skill, 'name': 'Upgrade'}]},
+                '9013': {'code': 'x901', 'clips': {}, 'equippedSkills': [skill]}}}))
+        catalog = catalog_model(self.model)
+        self.assertEqual(catalog['available_roles'], ['9001', '9013'])
+        self.assertEqual(Path(catalog['presentation_overlay']), overlay.resolve())
+        self.assertEqual([p['id'] for p in catalog['phases']], ['2:0', '2:0:1'])
 
     def test_camera_optional_cast_retains_separate_clocks(self):
         result = export_preview(self.model, self.entry(), self.root/'cast.json')
