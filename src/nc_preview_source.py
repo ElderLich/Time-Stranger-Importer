@@ -376,6 +376,27 @@ def catalog_model(model_dir, role=None):
                 library=str(library), model_code=code, role=selected, available_roles=available, phases=phases)
 
 
+def cinematic_cast_pairs(phases):
+    """Find the cast held during each source-bound display on the same skill row."""
+    pairs = {}
+    for opening in phases:
+        show = opening['source_phase']
+        if show['kind'] != 'showcase' or 'castResumeFrame' not in show or not show.get('effectIds'):
+            continue
+        # Phase IDs keep the slot and optional upgrade row around the phase index.
+        slot, _, *row = opening['id'].split(':')
+        matches = []
+        for item in phases:
+            cast = item['source_phase']
+            other_slot, _, *other_row = item['id'].split(':')
+            if ((slot, row) == (other_slot, other_row) and cast['kind'] == 'action' and
+                    cast.get('resId') == show.get('resId') and set(cast.get('effectIds', [])) == set(show['effectIds'])):
+                matches.append(item)
+        if len(matches) == 1:
+            pairs[opening['id']] = (opening, matches[0])
+    return pairs
+
+
 def _write_json(path, result, overwrite=False):
     """Publish a fully prepared manifest, leaving an existing output intact on failure."""
     path = Path(path)

@@ -42,6 +42,11 @@ def phase_items(self, context):
     try:
         data = catalog(bpy.path.abspath(path))
         items = [('__PRIMARY__', 'Primary attack phases', 'Import each skill cast or approach in its own scene')]
+        for phase_id, (opening, cast) in nc_preview_source.cinematic_cast_pairs(data['phases']).items():
+            name = _NAMES.get(opening['skill_name'], opening['skill_name'])
+            suffix = ' (triggered)' if opening['source_phase'].get('triggered') else ''
+            items.append(('pair:' + phase_id, f'Skill {opening["slot"]} · {name} · Cinematic and cast{suffix}',
+                          f'Import both source scenes and mark cast frame {opening["source_phase"]["castResumeFrame"]}'))
         items += [(item['id'], phase_label(item),
                    'Preserves this source phase separately; no cinematic/cast concatenation') for item in data['phases']]
     except (ValueError, OSError, KeyError):
@@ -75,8 +80,13 @@ def import_related_skills(context, filepath, selection='__PRIMARY__', *, import_
                           import_camera=True, import_audio=True, import_effect_references=True,
                           reset_actor=True, show_source_helpers=False):
     data = catalog(filepath)
-    phases = primary_phases(data) if selection == '__PRIMARY__' else [
-        phase for phase in data['phases'] if phase['id'] == selection]
+    pair = selection.startswith('pair:')
+    if pair:
+        phases = nc_preview_source.cinematic_cast_pairs(data['phases']).get(selection[5:], ())
+    elif selection == '__PRIMARY__':
+        phases = primary_phases(data)
+    else:
+        phases = [phase for phase in data['phases'] if phase['id'] == selection]
     if not phases:
         raise ValueError('The selected source phase no longer exists; choose it again')
     if import_actor and any(phase['source_phase'].get('keepActorPose') for phase in phases):
@@ -99,6 +109,14 @@ def import_related_skills(context, filepath, selection='__PRIMARY__', *, import_
                 scene['DSTS_preview_phase_id'] = phase['id']
                 scene['DSTS_preview_manifest'] = 'Embedded source JSON; generated from captured library'
                 created.append(scene)
+        if pair:
+            opening, cast = created
+            resume = phases[0]['source_phase']['castResumeFrame']
+            opening['DSTS_following_cast_scene'] = cast.name
+            cast['DSTS_cast_resume_frame'] = resume
+            cast.timeline_markers.new('Cinematic ends · resume cast', frame=1 + resume)
+            cast.frame_set(1 + resume)
+            context.window.scene = opening
         return created
     except Exception:
         context.window.scene = old_scene
@@ -143,7 +161,7 @@ class DSTS_OT_NcSkillImport(Operator, ImportHelper):
         layout.prop(self, 'import_effect_references')
         layout.prop(self, 'reset_actor')
         layout.prop(self, 'show_source_helpers')
-        layout.label(text='Cast and cinematic remain separate phases.', icon='INFO')
+        layout.label(text='Cinematic and cast opens both source scenes at their authored frames.', icon='INFO')
         layout.label(text='Unity particles/shaders are not yet translated.')
 
     def execute(self, context):

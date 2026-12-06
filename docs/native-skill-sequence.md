@@ -12,6 +12,12 @@ cinematic camera preview JSON for a showcase and the donor's native PC/EM
 camera GEOM files for a cast. Keep the donor ANIM and NLST beside each GEOM.
 The camera template must have one root camera and a single bound FOV track.
 
+For skills with a captured handoff, choose **New Century Skill Phases → Cinematic
+and cast**. Blender opens both source scenes. The cast timeline has a marker
+where battle resumes after the cinematic. For Megidramon X, the 300-frame
+cinematic hands off at cast frame 60. Use `start: 60` for that cast in a native
+sequence. Its area impact occurs at cast frame 85, 25 frames after the cut.
+
 ```json
 {
   "format": "dsts-native-skill-sequence-v1",
