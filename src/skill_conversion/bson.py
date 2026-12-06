@@ -145,7 +145,7 @@ def compose_event(template, figures, *, socket, duration_frames, template_set='s
                 if not re.fullmatch(r'set\d+', donor._text(node.key))]
     for order, figure in enumerate(figures):
         patch((template_set, 'common', 'id'), f'nc_{order:04d}')
-        patch((template_set, 'common', 'so'), figure_start_frames[order])
+        donor.set_field((template_set, 'common', 'so'), figure_start_frames[order])
         patch((template_set, 'common', 'bt', 'bt_id'), owner)
         for field in ('bt_pos', 'bt_rot', 'bt_sca'):
             patch((template_set, 'common', 'bt', field), native_socket)

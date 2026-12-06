@@ -205,6 +205,8 @@ class EffectDocument:
         if len(path) == 2 and path[0] == "hf" and re.fullmatch(r"hf[0-7]", path[1]):
             return "Hit " + path[1][2:] + " frame", "integer", "frames (30 Hz)", 0x10
         if len(path) >= 3 and re.fullmatch(r"set\d+", path[0]) and path[1] == "common":
+            if path[2:] == ("so",):
+                return "Effect set start", "integer", "frames (30 Hz)", 0x10
             if len(path) == 4 and path[2] == "se":
                 return _AUDIO.get(path[3])
             if len(path) == 4 and re.fullmatch(r"emitter\d+", path[2]) and path[3] == "dn":
