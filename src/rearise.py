@@ -283,8 +283,7 @@ def import_model(context, path, donor_path, scale=1.0, outline=True, *, outline_
                 corners += count
             if batch:
                 objects.append(glb._build_outline_mesh(context, batch, rig, line, collection))
-        for obj in objects:
-            glb._match_skin_programs(obj, rig, str(donor_path))
+        glb._match_skin_programs(objects, rig, str(donor_path))
         _actions(doc, binary, indices, parents, root_parent, rest, rig, code)
         for info in donors + ([line] if line and line['material'] else []):
             info['material'].use_fake_user = False
